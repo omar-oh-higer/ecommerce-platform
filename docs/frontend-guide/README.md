@@ -16,6 +16,7 @@
 | [06-api-docs.md](06-api-docs.md) | التوثيق التفاعلي: `/docs` و Swagger و Postman Collection جاهزة |
 | [07-inventory-service.md](07-inventory-service.md) | خدمة المستودع (.NET gRPC): كيف تعمل، منع الـ Race Condition، وتجربتها |
 | [08-grpc-integration.md](08-grpc-integration.md) | ربط Laravel بالمستودع: ماذا يرى المستخدم عند التوقف أو البطء، وتجارب الفشل |
+| [09-async-and-realtime.md](09-async-and-realtime.md) | المتطلب الرابع: RabbitMQ، عامل البريد، DLQ، التحديثات اللحظية (WebSocket) والإثباتات |
 
 ---
 
