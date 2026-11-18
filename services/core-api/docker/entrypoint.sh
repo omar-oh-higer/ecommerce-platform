@@ -5,10 +5,11 @@ set -e
 
 cd /var/www/html
 
-# The queue worker reuses this image. The core-api container already prepared the app
-# (docker-compose starts the worker only once core-api is healthy), so just run the command.
+# The background processes (queue-worker, outbox-relay, email-worker, realtime-bridge, reverb)
+# reuse this image. The core-api container already prepared the app (docker-compose starts them
+# only once core-api is healthy), so just run the command.
 if [ "${CONTAINER_ROLE}" = "worker" ]; then
-    echo "[queue-worker] Starting: $*"
+    echo "[worker] Starting: $*"
     exec "$@"
 fi
 

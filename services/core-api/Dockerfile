@@ -20,6 +20,10 @@ RUN IPE_PROCESSOR_COUNT=2 install-php-extensions grpc
 # Kept after grpc so adding it does not rebuild the slow grpc layer.
 RUN install-php-extensions gd
 
+# RabbitMQ client (requirement 4): php-amqplib talks AMQP over raw TCP sockets.
+# Its own layer, after grpc, so adding it never recompiles the slow grpc layer.
+RUN install-php-extensions sockets
+
 COPY --from=composer:2.8 /usr/bin/composer /usr/bin/composer
 
 COPY docker/php.ini /usr/local/etc/php/conf.d/zz-app.ini

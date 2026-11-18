@@ -10,7 +10,7 @@
     ],
     "info": {
         "name": "E-Commerce Platform API \u2014 v1",
-        "_postman_id": "e864fb12-9566-4cdc-9e74-bf19abd6ccd8",
+        "_postman_id": "69b18b1b-544a-4939-b69f-dd7a64fea15e",
         "description": "REST API of the core application (Laravel). Damascus University \u2014 Internet Applications project 2026.",
         "schema": "https:\/\/schema.getpostman.com\/json\/collection\/v2.1.0\/collection.json"
     },
@@ -492,7 +492,7 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\"status\":\"shipped\",\"per_page\":1,\"page\":22}"
+                            "raw": "{\"status\":\"cancelled\",\"per_page\":1,\"page\":22}"
                         },
                         "description": "A customer gets **only their own** orders. An admin gets every order, plus `customer` and `next_statuses`."
                     },
@@ -994,6 +994,94 @@
                             "code": 409,
                             "body": "{\"error\": {\"code\": \"INVALID_STATUS_TRANSITION\", \"message\": \"An order cannot move from 'delivered' to 'cancelled'.\", \"details\": {\"current\": \"delivered\", \"allowed\": []}}}",
                             "name": "Transition not allowed"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "Live updates",
+            "description": "",
+            "item": [
+                {
+                    "name": "Live updates: how to connect",
+                    "request": {
+                        "url": {
+                            "host": "{{baseUrl}}",
+                            "path": "api\/v1\/realtime",
+                            "query": [],
+                            "raw": "{{baseUrl}}\/api\/v1\/realtime"
+                        },
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "Accept",
+                                "value": "application\/json"
+                            }
+                        ],
+                        "body": null,
+                        "description": "Everything an app needs to open the WebSocket. The key is public (like a Pusher key):\nit only identifies the app. Listening to a channel still requires a signature from\n`POST \/api\/v1\/broadcasting\/auth`, which needs a valid JWT and the right permission.\n\nProtocol: Pusher channels protocol 7, served by Laravel Reverb behind nginx.\n\n1. Open `ws:\/\/<host>:8000\/app\/{key}?protocol=7` and wait for `pusher:connection_established` (gives `socket_id`).\n2. `POST \/api\/v1\/broadcasting\/auth` with `{\"socket_id\": \"...\", \"channel_name\": \"private-orders.5\"}` and the Bearer token \u2192 `{\"auth\": \"...\"}`.\n3. Send `{\"event\": \"pusher:subscribe\", \"data\": {\"channel\": \"private-orders.5\", \"auth\": \"...\"}}`.\n\nChannels: `private-orders.{id}` (the order's owner: `order.status_changed`),\n`private-admin.orders` (administrators: `order.placed`, `order.status_changed`).",
+                        "auth": {
+                            "type": "noauth"
+                        }
+                    },
+                    "response": [
+                        {
+                            "header": [],
+                            "code": 200,
+                            "body": "{\"data\": {\"protocol\": \"pusher\", \"key\": \"shop-key\", \"path\": \"\/app\/shop-key\", \"auth_endpoint\": \"\/api\/v1\/broadcasting\/auth\", \"channels\": {\"order\": \"private-orders.{id}\", \"admin\": \"private-admin.orders\"}}}",
+                            "name": ""
+                        }
+                    ]
+                },
+                {
+                    "name": "Authorize a live channel",
+                    "request": {
+                        "url": {
+                            "host": "{{baseUrl}}",
+                            "path": "api\/v1\/broadcasting\/auth",
+                            "query": [],
+                            "raw": "{{baseUrl}}\/api\/v1\/broadcasting\/auth"
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application\/json"
+                            },
+                            {
+                                "key": "Accept",
+                                "value": "application\/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"socket_id\":\"123456.7890123\",\"channel_name\":\"private-orders.5\"}"
+                        },
+                        "description": "Called by the app after opening the WebSocket, once per channel. Returns the signature\nthat Reverb requires to accept a subscription to a **private** channel.\n\n- `private-orders.{id}`: only the customer who owns order `{id}` (another customer, an admin or a missing order \u2192 403).\n- `private-admin.orders`: administrators only (a customer \u2192 403).\n- No or invalid token \u2192 401.\n\nThe signature is `HMAC-SHA256(\"{socket_id}:{channel_name}\", REVERB_APP_SECRET)`: the secret never leaves the server, so it cannot be forged.\n"
+                    },
+                    "response": [
+                        {
+                            "header": [],
+                            "code": 200,
+                            "body": "{\"auth\": \"shop-key:6f0b5c3e9a1d2f4b8c7e0a9d3b5f1e2c4a6d8b0f2e4c6a8d0b2f4e6c8a0d2b4f\"}",
+                            "name": "Allowed"
+                        },
+                        {
+                            "header": [],
+                            "code": 403,
+                            "body": "{\"error\": {\"code\": \"FORBIDDEN\", \"message\": \"You are not allowed to perform this action.\", \"details\": {}}}",
+                            "name": "Not your order \/ not an admin"
+                        },
+                        {
+                            "header": [],
+                            "code": 401,
+                            "body": "{\"error\": {\"code\": \"UNAUTHENTICATED\", \"message\": \"Authentication is required.\", \"details\": {}}}",
+                            "name": "No token"
                         }
                     ]
                 }

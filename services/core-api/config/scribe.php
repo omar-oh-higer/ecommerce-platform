@@ -60,6 +60,8 @@ return [
             // Exclude these routes even if they matched the rules above.
             'exclude' => [
                 'status',
+                // Laravel's own route: documented by hand in .scribe/endpoints/custom.0.yaml.
+                'api/v1/broadcasting/auth',
             ],
         ],
     ],

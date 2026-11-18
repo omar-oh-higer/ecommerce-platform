@@ -16,6 +16,13 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    // Live channels (requirement 4). Registers POST /api/v1/broadcasting/auth: with the "api"
+    // middleware group it gets the same rate limit, security headers and JSON errors as the rest
+    // of the API, and auth:api means only a valid JWT gets that far.
+    ->withBroadcasting(__DIR__.'/../routes/channels.php', [
+        'prefix' => 'api/v1',
+        'middleware' => ['api', 'auth:api'],
+    ])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->api(append: [
             SecurityHeaders::class,

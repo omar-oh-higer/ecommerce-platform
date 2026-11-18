@@ -156,6 +156,19 @@
                             </li>
                                                                         </ul>
                             </ul>
+                    <ul id="tocify-header-live-updates" class="tocify-header">
+                <li class="tocify-item level-1" data-unique="live-updates">
+                    <a href="#live-updates">Live updates</a>
+                </li>
+                                    <ul id="tocify-subheader-live-updates" class="tocify-subheader">
+                                                    <li class="tocify-item level-2" data-unique="live-updates-GETapi-v1-realtime">
+                                <a href="#live-updates-GETapi-v1-realtime">Live updates: how to connect</a>
+                            </li>
+                                                                                <li class="tocify-item level-2" data-unique="live-updates-POSTapi-v1-broadcasting-auth">
+                                <a href="#live-updates-POSTapi-v1-broadcasting-auth">Authorize a live channel</a>
+                            </li>
+                                                                        </ul>
+                            </ul>
             </div>
 
     <ul class="toc-footer" id="toc-footer">
@@ -165,7 +178,7 @@
     </ul>
 
     <ul class="toc-footer" id="last-updated">
-        <li>Last updated: November 5, 2026</li>
+        <li>Last updated: November 18, 2026</li>
     </ul>
 </div>
 
@@ -1799,7 +1812,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"status\": \"shipped\",
+    \"status\": \"cancelled\",
     \"per_page\": 1,
     \"page\": 22
 }"
@@ -1970,10 +1983,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="status"                data-endpoint="GETapi-v1-orders"
-               value="shipped"
+               value="cancelled"
                data-component="body">
     <br>
-<p>Example: <code>shipped</code></p>
+<p>Example: <code>cancelled</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>pending</code></li> <li><code>confirmed</code></li> <li><code>shipped</code></li> <li><code>delivered</code></li> <li><code>cancelled</code></li></ul>
         </div>
@@ -3050,7 +3063,7 @@ if that fails nothing is saved (no product row, no image) and 503 is returned.</
     --form "description=RGB mouse"\
     --form "price=25.5"\
     --form "quantity=5"\
-    --form "image=@/tmp/phpnoaasjl84dfobi8jXFE" </code></pre></div>
+    --form "image=@/tmp/phpmqlkkl77131bfNoTMrN" </code></pre></div>
 
 </span>
 
@@ -3266,7 +3279,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
                value=""
                data-component="body">
     <br>
-<p>jpg, jpeg, png or webp, max 2 MB. SVG is refused. Example: <code>/tmp/phpnoaasjl84dfobi8jXFE</code></p>
+<p>jpg, jpeg, png or webp, max 2 MB. SVG is refused. Example: <code>/tmp/phpmqlkkl77131bfNoTMrN</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
             <b style="line-height: 2;"><code>quantity</code></b>&nbsp;&nbsp;
@@ -3715,6 +3728,312 @@ You can check the Dev Tools console for debugging information.</code></pre>
                data-component="body">
     <br>
 <p>One of confirmed, shipped, delivered, cancelled. Example: <code>confirmed</code></p>
+        </div>
+        </form>
+
+                <h1 id="live-updates">Live updates</h1>
+
+    
+
+                                <h2 id="live-updates-GETapi-v1-realtime">Live updates: how to connect</h2>
+
+<p>
+</p>
+
+<p>Everything an app needs to open the WebSocket. The key is public (like a Pusher key):
+it only identifies the app. Listening to a channel still requires a signature from
+<code>POST /api/v1/broadcasting/auth</code>, which needs a valid JWT and the right permission.</p>
+<p>Protocol: Pusher channels protocol 7, served by Laravel Reverb behind nginx.</p>
+<ol>
+<li>Open <code>ws://&lt;host&gt;:8000/app/{key}?protocol=7</code> and wait for <code>pusher:connection_established</code> (gives <code>socket_id</code>).</li>
+<li><code>POST /api/v1/broadcasting/auth</code> with <code>{"socket_id": "...", "channel_name": "private-orders.5"}</code> and the Bearer token → <code>{"auth": "..."}</code>.</li>
+<li>Send <code>{"event": "pusher:subscribe", "data": {"channel": "private-orders.5", "auth": "..."}}</code>.</li>
+</ol>
+<p>Channels: <code>private-orders.{id}</code> (the order's owner: <code>order.status_changed</code>),
+<code>private-admin.orders</code> (administrators: <code>order.placed</code>, <code>order.status_changed</code>).</p>
+
+<span id="example-requests-GETapi-v1-realtime">
+<blockquote>Example request:</blockquote>
+
+
+<div class="bash-example">
+    <pre><code class="language-bash">curl --request GET \
+    --get "http://localhost:8000/api/v1/realtime" \
+    --header "Content-Type: application/json" \
+    --header "Accept: application/json"</code></pre></div>
+
+</span>
+
+<span id="example-responses-GETapi-v1-realtime">
+            <blockquote>
+            <p>Example response (200):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;data&quot;: {
+        &quot;protocol&quot;: &quot;pusher&quot;,
+        &quot;key&quot;: &quot;shop-key&quot;,
+        &quot;path&quot;: &quot;/app/shop-key&quot;,
+        &quot;auth_endpoint&quot;: &quot;/api/v1/broadcasting/auth&quot;,
+        &quot;channels&quot;: {
+            &quot;order&quot;: &quot;private-orders.{id}&quot;,
+            &quot;admin&quot;: &quot;private-admin.orders&quot;
+        }
+    }
+}</code>
+ </pre>
+    </span>
+<span id="execution-results-GETapi-v1-realtime" hidden>
+    <blockquote>Received response<span
+                id="execution-response-status-GETapi-v1-realtime"></span>:
+    </blockquote>
+    <pre class="json"><code id="execution-response-content-GETapi-v1-realtime"
+      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
+</span>
+<span id="execution-error-GETapi-v1-realtime" hidden>
+    <blockquote>Request failed with error:</blockquote>
+    <pre><code id="execution-error-message-GETapi-v1-realtime">
+
+Tip: Check that you&#039;re properly connected to the network.
+If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
+You can check the Dev Tools console for debugging information.</code></pre>
+</span>
+<form id="form-GETapi-v1-realtime" data-method="GET"
+      data-path="api/v1/realtime"
+      data-authed="0"
+      data-hasfiles="0"
+      data-isarraybody="0"
+      autocomplete="off"
+      onsubmit="event.preventDefault(); executeTryOut('GETapi-v1-realtime', this);">
+    <h3>
+        Request&nbsp;&nbsp;&nbsp;
+                    <button type="button"
+                    style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-tryout-GETapi-v1-realtime"
+                    onclick="tryItOut('GETapi-v1-realtime');">Try it out ⚡
+            </button>
+            <button type="button"
+                    style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-canceltryout-GETapi-v1-realtime"
+                    onclick="cancelTryOut('GETapi-v1-realtime');" hidden>Cancel 🛑
+            </button>&nbsp;&nbsp;
+            <button type="submit"
+                    style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-executetryout-GETapi-v1-realtime"
+                    data-initial-text="Send Request 💥"
+                    data-loading-text="⏱ Sending..."
+                    hidden>Send Request 💥
+            </button>
+            </h3>
+            <p>
+            <small class="badge badge-green">GET</small>
+            <b><code>api/v1/realtime</code></b>
+        </p>
+                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Content-Type"                data-endpoint="GETapi-v1-realtime"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Accept"                data-endpoint="GETapi-v1-realtime"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                        </form>
+
+                    <h2 id="live-updates-POSTapi-v1-broadcasting-auth">Authorize a live channel</h2>
+
+<p>
+<small class="badge badge-darkred">requires authentication</small>
+</p>
+
+<p>Called by the app after opening the WebSocket, once per channel. Returns the signature
+that Reverb requires to accept a subscription to a <strong>private</strong> channel.</p>
+<ul>
+<li><code>private-orders.{id}</code>: only the customer who owns order <code>{id}</code> (another customer, an admin or a missing order → 403).</li>
+<li><code>private-admin.orders</code>: administrators only (a customer → 403).</li>
+<li>No or invalid token → 401.</li>
+</ul>
+<p>The signature is <code>HMAC-SHA256("{socket_id}:{channel_name}", REVERB_APP_SECRET)</code>: the secret never leaves the server, so it cannot be forged.</p>
+
+<span id="example-requests-POSTapi-v1-broadcasting-auth">
+<blockquote>Example request:</blockquote>
+
+
+<div class="bash-example">
+    <pre><code class="language-bash">curl --request POST \
+    "http://localhost:8000/api/v1/broadcasting/auth" \
+    --header "Authorization: Bearer {YOUR_JWT_TOKEN}" \
+    --header "Content-Type: application/json" \
+    --header "Accept: application/json" \
+    --data "{
+    \"socket_id\": \"123456.7890123\",
+    \"channel_name\": \"private-orders.5\"
+}"
+</code></pre></div>
+
+</span>
+
+<span id="example-responses-POSTapi-v1-broadcasting-auth">
+            <blockquote>
+            <p>Example response (200, Allowed):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;auth&quot;: &quot;shop-key:6f0b5c3e9a1d2f4b8c7e0a9d3b5f1e2c4a6d8b0f2e4c6a8d0b2f4e6c8a0d2b4f&quot;
+}</code>
+ </pre>
+            <blockquote>
+            <p>Example response (403, Not your order / not an admin):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;error&quot;: {
+        &quot;code&quot;: &quot;FORBIDDEN&quot;,
+        &quot;message&quot;: &quot;You are not allowed to perform this action.&quot;,
+        &quot;details&quot;: {}
+    }
+}</code>
+ </pre>
+            <blockquote>
+            <p>Example response (401, No token):</p>
+        </blockquote>
+                <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;error&quot;: {
+        &quot;code&quot;: &quot;UNAUTHENTICATED&quot;,
+        &quot;message&quot;: &quot;Authentication is required.&quot;,
+        &quot;details&quot;: {}
+    }
+}</code>
+ </pre>
+    </span>
+<span id="execution-results-POSTapi-v1-broadcasting-auth" hidden>
+    <blockquote>Received response<span
+                id="execution-response-status-POSTapi-v1-broadcasting-auth"></span>:
+    </blockquote>
+    <pre class="json"><code id="execution-response-content-POSTapi-v1-broadcasting-auth"
+      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
+</span>
+<span id="execution-error-POSTapi-v1-broadcasting-auth" hidden>
+    <blockquote>Request failed with error:</blockquote>
+    <pre><code id="execution-error-message-POSTapi-v1-broadcasting-auth">
+
+Tip: Check that you&#039;re properly connected to the network.
+If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
+You can check the Dev Tools console for debugging information.</code></pre>
+</span>
+<form id="form-POSTapi-v1-broadcasting-auth" data-method="POST"
+      data-path="api/v1/broadcasting/auth"
+      data-authed="1"
+      data-hasfiles="0"
+      data-isarraybody="0"
+      autocomplete="off"
+      onsubmit="event.preventDefault(); executeTryOut('POSTapi-v1-broadcasting-auth', this);">
+    <h3>
+        Request&nbsp;&nbsp;&nbsp;
+                    <button type="button"
+                    style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-tryout-POSTapi-v1-broadcasting-auth"
+                    onclick="tryItOut('POSTapi-v1-broadcasting-auth');">Try it out ⚡
+            </button>
+            <button type="button"
+                    style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-canceltryout-POSTapi-v1-broadcasting-auth"
+                    onclick="cancelTryOut('POSTapi-v1-broadcasting-auth');" hidden>Cancel 🛑
+            </button>&nbsp;&nbsp;
+            <button type="submit"
+                    style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-executetryout-POSTapi-v1-broadcasting-auth"
+                    data-initial-text="Send Request 💥"
+                    data-loading-text="⏱ Sending..."
+                    hidden>Send Request 💥
+            </button>
+            </h3>
+            <p>
+            <small class="badge badge-black">POST</small>
+            <b><code>api/v1/broadcasting/auth</code></b>
+        </p>
+                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Authorization</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Authorization" class="auth-value"               data-endpoint="POSTapi-v1-broadcasting-auth"
+               value="Bearer {YOUR_JWT_TOKEN}"
+               data-component="header">
+    <br>
+<p>Example: <code>Bearer {YOUR_JWT_TOKEN}</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Content-Type"                data-endpoint="POSTapi-v1-broadcasting-auth"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Accept"                data-endpoint="POSTapi-v1-broadcasting-auth"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <h4 class="fancy-heading-panel"><b>Body Parameters</b></h4>
+        <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>socket_id</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="socket_id"                data-endpoint="POSTapi-v1-broadcasting-auth"
+               value="123456.7890123"
+               data-component="body">
+    <br>
+<p>From the <code>pusher:connection_established</code> message. Example: <code>123456.7890123</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>channel_name</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="channel_name"                data-endpoint="POSTapi-v1-broadcasting-auth"
+               value="private-orders.5"
+               data-component="body">
+    <br>
+<p>The private channel to join. Example: <code>private-orders.5</code></p>
         </div>
         </form>
 

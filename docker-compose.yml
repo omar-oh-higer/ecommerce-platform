@@ -53,6 +53,32 @@ services:
       INVENTORY_DRIVER: grpc
       INVENTORY_GRPC_HOST: inventory-service:5001
       INVENTORY_TIMEOUT_MS: ${INVENTORY_TIMEOUT_MS:-2000}
+      # ---- Requirement 4: RabbitMQ, e-mail and live updates --------------------------------
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: shop
+      RABBITMQ_PASSWORD: secret
+      EMAIL_MAX_ATTEMPTS: ${EMAIL_MAX_ATTEMPTS:-5}
+      EMAIL_RETRY_DELAY_MS: ${EMAIL_RETRY_DELAY_MS:-10000}
+      # E-mail. Default: the local Mailpit inbox (http://localhost:8025), works with no account.
+      # For REAL delivery through an external mail service put MAIL_* in a .env file next to this
+      # file (see .env.example) — e.g. Gmail SMTP or Mailtrap — and recreate the email-worker.
+      MAIL_MAILER: smtp
+      MAIL_SCHEME: ${MAIL_SCHEME:-smtp}
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-orders@shop.test}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Shop}
+      # WebSocket server. KEY is public; SECRET signs channel subscriptions and stays on the server.
+      BROADCAST_CONNECTION: reverb
+      REVERB_APP_ID: shop
+      REVERB_APP_KEY: shop-key
+      REVERB_APP_SECRET: ${REVERB_APP_SECRET:-change-me-reverb-secret}
+      REVERB_HOST: reverb
+      REVERB_PORT: 8080
+      REVERB_SCHEME: http
     depends_on:
       mysql:
         condition: service_healthy
@@ -152,7 +178,115 @@ services:
       retries: 30
     restart: unless-stopped
 
+  # ---------------------------------------------------------------------------
+  # Requirement 4: asynchronous processing and live updates.
+  #
+  #   core-api ─(outbox table)─► outbox-relay ─► RabbitMQ ─┬─► email-worker ──► SMTP (Mailpit / real service)
+  #                                                        └─► realtime-bridge ─► reverb ─► apps (WebSocket)
+  #
+  # The workers below reuse the core-api image and code (CONTAINER_ROLE=worker skips the set-up).
+  # Each one is its own process: any of them can be stopped without touching the others.
+  # ---------------------------------------------------------------------------
+
+  # Message broker. Management UI: http://localhost:15672 (user shop / password secret).
+  rabbitmq:
+    image: rabbitmq:4.1-management-alpine
+    # RabbitMQ stores its data under its host name: keep it fixed so the volume is reused.
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: shop
+      RABBITMQ_DEFAULT_PASS: secret
+    ports:
+      - "${RABBITMQ_UI_PORT:-15672}:15672"
+    volumes:
+      # Durable queues and persistent messages live here: they survive `docker compose restart`.
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+
+  # Publishes the events written in the outbox table to RabbitMQ.
+  outbox-relay:
+    build:
+      context: ./services/core-api
+    command: ["php", "artisan", "outbox:relay"]
+    volumes: *core-api-volumes
+    environment:
+      <<: *core-api-env
+      CONTAINER_ROLE: worker
+    depends_on:
+      core-api:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Independent e-mail worker: sends the order confirmation e-mails (retry + DLQ).
+  # Proof "stopping the worker loses no e-mail":
+  #   docker compose stop email-worker  → place orders →  docker compose start email-worker
+  email-worker:
+    build:
+      context: ./services/core-api
+    command: ["php", "artisan", "emails:work"]
+    volumes: *core-api-volumes
+    environment:
+      <<: *core-api-env
+      CONTAINER_ROLE: worker
+    depends_on:
+      core-api:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Forwards order events from RabbitMQ to the WebSocket server.
+  realtime-bridge:
+    build:
+      context: ./services/core-api
+    command: ["php", "artisan", "realtime:bridge"]
+    volumes: *core-api-volumes
+    environment:
+      <<: *core-api-env
+      CONTAINER_ROLE: worker
+    depends_on:
+      core-api:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # WebSocket server (Laravel Reverb). Apps connect through nginx: ws://localhost:8000/app/<key>
+  reverb:
+    build:
+      context: ./services/core-api
+    command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
+    volumes: *core-api-volumes
+    environment:
+      <<: *core-api-env
+      CONTAINER_ROLE: worker
+    depends_on:
+      core-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "php -r 'exit(@fsockopen(\"127.0.0.1\", 8080) ? 0 : 1);'"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  # Local SMTP server with a web inbox: http://localhost:8025 (used when no real mail service is set).
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+    restart: unless-stopped
+
 volumes:
   mysql-data:
   inventory-data:
   core-api-vendor:
+  rabbitmq-data:

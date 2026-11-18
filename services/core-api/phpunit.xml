@@ -24,7 +24,22 @@
         <server name="APP_ENV" value="testing" force="true"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
-        <env name="BROADCAST_CONNECTION" value="null"/>
+        <!-- The reverb broadcaster with test keys: channel authorization (signatures) is tested for real.
+             Port 1 on 127.0.0.1 = nothing listens, so an accidental real broadcast fails at once. -->
+        <env name="BROADCAST_CONNECTION" value="reverb" force="true"/>
+        <server name="BROADCAST_CONNECTION" value="reverb" force="true"/>
+        <env name="REVERB_APP_ID" value="test-app" force="true"/>
+        <server name="REVERB_APP_ID" value="test-app" force="true"/>
+        <env name="REVERB_APP_KEY" value="test-key" force="true"/>
+        <server name="REVERB_APP_KEY" value="test-key" force="true"/>
+        <env name="REVERB_APP_SECRET" value="test-secret" force="true"/>
+        <server name="REVERB_APP_SECRET" value="test-secret" force="true"/>
+        <env name="REVERB_HOST" value="127.0.0.1" force="true"/>
+        <server name="REVERB_HOST" value="127.0.0.1" force="true"/>
+        <env name="REVERB_PORT" value="1" force="true"/>
+        <server name="REVERB_PORT" value="1" force="true"/>
+        <!-- Docker sets these to the local cache table / SMTP; tests keep everything in memory. -->
+        <server name="MAIL_MAILER" value="array" force="true"/>
         <env name="CACHE_STORE" value="array"/>
         <env name="JWT_SECRET" value="testing-secret-key-that-is-long-enough-for-hs256-0123456789"/>
         <env name="DB_CONNECTION" value="sqlite" force="true"/>

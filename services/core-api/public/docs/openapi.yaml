@@ -22,6 +22,9 @@ tags:
   -
     name: Administration
     description: ''
+  -
+    name: 'Live updates'
+    description: ''
 components:
   securitySchemes:
     default:
@@ -1614,7 +1617,7 @@ paths:
                 status:
                   type: string
                   description: ''
-                  example: shipped
+                  example: cancelled
                   enum:
                     - pending
                     - confirmed
@@ -2547,3 +2550,140 @@ paths:
         required: true
         schema:
           type: integer
+  /api/v1/realtime:
+    get:
+      summary: 'Live updates: how to connect'
+      operationId: liveUpdatesHowToConnect
+      description: "Everything an app needs to open the WebSocket. The key is public (like a Pusher key):\nit only identifies the app. Listening to a channel still requires a signature from\n`POST /api/v1/broadcasting/auth`, which needs a valid JWT and the right permission.\n\nProtocol: Pusher channels protocol 7, served by Laravel Reverb behind nginx.\n\n1. Open `ws://<host>:8000/app/{key}?protocol=7` and wait for `pusher:connection_established` (gives `socket_id`).\n2. `POST /api/v1/broadcasting/auth` with `{\"socket_id\": \"...\", \"channel_name\": \"private-orders.5\"}` and the Bearer token → `{\"auth\": \"...\"}`.\n3. Send `{\"event\": \"pusher:subscribe\", \"data\": {\"channel\": \"private-orders.5\", \"auth\": \"...\"}}`.\n\nChannels: `private-orders.{id}` (the order's owner: `order.status_changed`),\n`private-admin.orders` (administrators: `order.placed`, `order.status_changed`)."
+      parameters: []
+      responses:
+        200:
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  data:
+                    protocol: pusher
+                    key: shop-key
+                    path: /app/shop-key
+                    auth_endpoint: /api/v1/broadcasting/auth
+                    channels:
+                      order: 'private-orders.{id}'
+                      admin: private-admin.orders
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      protocol:
+                        type: string
+                        example: pusher
+                      key:
+                        type: string
+                        example: shop-key
+                      path:
+                        type: string
+                        example: /app/shop-key
+                      auth_endpoint:
+                        type: string
+                        example: /api/v1/broadcasting/auth
+                      channels:
+                        type: object
+                        properties:
+                          order:
+                            type: string
+                            example: 'private-orders.{id}'
+                          admin:
+                            type: string
+                            example: private-admin.orders
+      tags:
+        - 'Live updates'
+      security: []
+  /api/v1/broadcasting/auth:
+    post:
+      summary: 'Authorize a live channel'
+      operationId: authorizeALiveChannel
+      description: "Called by the app after opening the WebSocket, once per channel. Returns the signature\nthat Reverb requires to accept a subscription to a **private** channel.\n\n- `private-orders.{id}`: only the customer who owns order `{id}` (another customer, an admin or a missing order → 403).\n- `private-admin.orders`: administrators only (a customer → 403).\n- No or invalid token → 401.\n\nThe signature is `HMAC-SHA256(\"{socket_id}:{channel_name}\", REVERB_APP_SECRET)`: the secret never leaves the server, so it cannot be forged.\n"
+      parameters: []
+      responses:
+        200:
+          description: Allowed
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  auth: 'shop-key:6f0b5c3e9a1d2f4b8c7e0a9d3b5f1e2c4a6d8b0f2e4c6a8d0b2f4e6c8a0d2b4f'
+                properties:
+                  auth:
+                    type: string
+                    example: 'shop-key:6f0b5c3e9a1d2f4b8c7e0a9d3b5f1e2c4a6d8b0f2e4c6a8d0b2f4e6c8a0d2b4f'
+        403:
+          description: 'Not your order / not an admin'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  error:
+                    code: FORBIDDEN
+                    message: 'You are not allowed to perform this action.'
+                    details: {}
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                        example: FORBIDDEN
+                      message:
+                        type: string
+                        example: 'You are not allowed to perform this action.'
+                      details:
+                        type: object
+                        properties: {}
+        401:
+          description: 'No token'
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  error:
+                    code: UNAUTHENTICATED
+                    message: 'Authentication is required.'
+                    details: {}
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                        example: UNAUTHENTICATED
+                      message:
+                        type: string
+                        example: 'Authentication is required.'
+                      details:
+                        type: object
+                        properties: {}
+      tags:
+        - 'Live updates'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                socket_id:
+                  type: string
+                  description: 'From the `pusher:connection_established` message.'
+                  example: '123456.7890123'
+                channel_name:
+                  type: string
+                  description: 'The private channel to join.'
+                  example: private-orders.5
+              required:
+                - socket_id
+                - channel_name

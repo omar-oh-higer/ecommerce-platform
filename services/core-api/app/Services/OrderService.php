@@ -7,6 +7,7 @@ use App\Events\OrderPlaced;
 use App\Events\OrderStatusChanged;
 use App\Exceptions\ApiException;
 use App\Jobs\ReleaseReservation;
+use App\Messaging\OrderEvents;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
@@ -76,6 +77,12 @@ class OrderService
 
                 $order->items()->createMany($lines->all());
 
+                // Requirement 4: the "order.placed" event for RabbitMQ is written to the outbox table
+                // in THIS transaction (saved together with the order, or not at all). The outbox-relay
+                // process publishes it a moment later, so this request never waits for RabbitMQ,
+                // the e-mail, or the live update: the customer gets the 201 straight away.
+                OrderEvents::placed($order->setRelation('user', $user)->load('items'));
+
                 // Sent only once the transaction commits (ShouldDispatchAfterCommit).
                 OrderPlaced::dispatch($order);
 
@@ -112,6 +119,9 @@ class OrderService
 
             $from = $order->status;
             $order->update(['status' => $status]);
+
+            // Requirement 4: becomes a live update on the customer's order page and the admin dashboard.
+            OrderEvents::statusChanged($order, $from);
 
             OrderStatusChanged::dispatch($order, $from);
 
