@@ -18,4 +18,6 @@ export 'src/notifications/notifications_cubit.dart';
 export 'src/notifications/notifications_repository.dart';
 export 'src/notifications/unread_count_cubit.dart';
 export 'src/orders/orders_repository.dart';
+export 'src/realtime/live_indicator.dart';
+export 'src/realtime/realtime_client.dart';
 export 'src/storage/token_storage.dart';

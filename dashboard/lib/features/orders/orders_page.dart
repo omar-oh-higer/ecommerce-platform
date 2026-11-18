@@ -18,6 +18,9 @@ class OrdersPage extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Text('Orders', style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox(width: 12),
+            // New orders appear here by themselves while this shows "Live".
+            LiveIndicator(context.read<RealtimeClient>()),
             const Spacer(),
             IconButton(tooltip: 'Refresh', onPressed: cubit.refresh, icon: const Icon(Icons.refresh)),
           ]),

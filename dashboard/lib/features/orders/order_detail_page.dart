@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -18,11 +20,22 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   AppFailure? _failure; // load failure
   AppFailure? _actionFailure;
   bool _busy = false;
+  StreamSubscription<RealtimeEvent>? _live;
 
   @override
   void initState() {
     super.initState();
     _load();
+    // Another administrator changed THIS order: show the new status right away.
+    _live = context.read<RealtimeClient>().channel('private-admin.orders').listen((e) {
+      if (e.name == 'order.status_changed' && e.data['id'] == widget.orderId && !_busy) _load();
+    }, onError: (Object _) {});
+  }
+
+  @override
+  void dispose() {
+    _live?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {

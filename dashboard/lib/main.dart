@@ -30,5 +30,7 @@ void main() {
     orders: OrdersRepository(api),
     notifications: notifications,
     unread: UnreadCountCubit(PollingNotificationSource(notifications)),
+    // Live dashboard: new orders and status changes arrive over a WebSocket.
+    realtime: RealtimeClient(api: api),
   ));
 }

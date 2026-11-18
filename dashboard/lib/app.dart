@@ -25,6 +25,7 @@ class DashboardApp extends StatefulWidget {
     required this.orders,
     required this.notifications,
     required this.unread,
+    required this.realtime,
   });
 
   final AuthCubit auth;
@@ -33,6 +34,7 @@ class DashboardApp extends StatefulWidget {
   final OrdersRepository orders;
   final NotificationsRepository notifications;
   final UnreadCountCubit unread;
+  final RealtimeClient realtime;
 
   @override
   State<DashboardApp> createState() => _DashboardAppState();
@@ -44,6 +46,11 @@ class _DashboardAppState extends State<DashboardApp> with WidgetsBindingObserver
   // Lists live as long as the signed-in session.
   late OrdersCubit _orders = OrdersCubit(widget.orders);
   late ProductsCubit _products = ProductsCubit(widget.catalog);
+
+  // Requirement 4: the admin channel. Shows snack bars from anywhere in the app.
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+  StreamSubscription<RealtimeEvent>? _adminEvents;
+  StreamSubscription<RealtimeStatus>? _connection;
 
   @override
   void initState() {
@@ -58,8 +65,10 @@ class _DashboardAppState extends State<DashboardApp> with WidgetsBindingObserver
       widget.unread.start();
       _orders.load();
       _products.load();
+      _startLive();
     } else if (s is Unauthenticated) {
       // Drop the previous admin's data.
+      _stopLive();
       widget.unread.reset();
       _orders.close();
       _products.close();
@@ -68,6 +77,42 @@ class _DashboardAppState extends State<DashboardApp> with WidgetsBindingObserver
         _products = ProductsCubit(widget.catalog);
       });
     }
+  }
+
+  /// Join "private-admin.orders". The backend signs it only for administrators.
+  void _startLive() {
+    if (_adminEvents != null) return;
+    widget.realtime.start();
+    _adminEvents = widget.realtime.channel('private-admin.orders').listen(_onAdminEvent, onError: (Object _) {});
+    // Back online after a gap: reload, events may have been missed meanwhile.
+    _connection = widget.realtime.statusChanges
+        .where((s) => s == RealtimeStatus.connected)
+        .skip(1)
+        .listen((_) => _orders.refresh());
+  }
+
+  void _stopLive() {
+    _adminEvents?.cancel();
+    _connection?.cancel();
+    _adminEvents = null;
+    _connection = null;
+    widget.realtime.stop();
+  }
+
+  void _onAdminEvent(RealtimeEvent e) {
+    // Any change to any order: the table and the per-status counters are reloaded at once.
+    _orders.refresh();
+    if (e.name != 'order.placed') return;
+
+    final id = e.data['id'];
+    final customer = (e.data['customer'] as Map?)?['name'] ?? 'a customer';
+    // A new order should also make the bell badge go up.
+    Future<void>.delayed(const Duration(seconds: 2), widget.unread.refresh);
+    _messenger.currentState?.showSnackBar(SnackBar(
+      content: Text('New order #$id from $customer · ${e.data['total']}'),
+      duration: const Duration(seconds: 6),
+      action: SnackBarAction(label: 'View', onPressed: () => _router.go('/orders/$id')),
+    ));
   }
 
   @override
@@ -84,6 +129,7 @@ class _DashboardAppState extends State<DashboardApp> with WidgetsBindingObserver
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _sub.cancel();
+    _stopLive();
     super.dispose();
   }
 
@@ -94,6 +140,7 @@ class _DashboardAppState extends State<DashboardApp> with WidgetsBindingObserver
           RepositoryProvider.value(value: widget.catalog),
           RepositoryProvider.value(value: widget.orders),
           RepositoryProvider.value(value: widget.notifications),
+          RepositoryProvider.value(value: widget.realtime),
         ],
         child: MultiBlocProvider(
           providers: [
@@ -105,6 +152,7 @@ class _DashboardAppState extends State<DashboardApp> with WidgetsBindingObserver
           ],
           child: MaterialApp.router(
             title: 'Shop administration',
+            scaffoldMessengerKey: _messenger,
             debugShowCheckedModeBanner: false,
             theme: ThemeData(colorSchemeSeed: const Color(0xFF1B2433), useMaterial3: true),
             routerConfig: _router,

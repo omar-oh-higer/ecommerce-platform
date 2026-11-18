@@ -45,6 +45,8 @@ void main() {
       orders: OrdersRepository(api),
       notifications: notifications,
       unread: UnreadCountCubit(PollingNotificationSource(notifications)),
+      // Live updates (order tracking page). Connected only while a user is signed in.
+      realtime: RealtimeClient(api: api),
       cart: CartCubit(PrefsCartStorage()),
       products: ProductsCubit(catalog)..load(),
     ),

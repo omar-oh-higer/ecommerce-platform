@@ -29,6 +29,7 @@ class ShopApp extends StatefulWidget {
     required this.orders,
     required this.notifications,
     required this.unread,
+    required this.realtime,
     required this.cart,
     required this.products,
   });
@@ -37,6 +38,7 @@ class ShopApp extends StatefulWidget {
   final OrdersRepository orders;
   final NotificationsRepository notifications;
   final UnreadCountCubit unread;
+  final RealtimeClient realtime;
   final CartCubit cart;
   final ProductsCubit products;
   final AuthCubit auth;
@@ -64,9 +66,12 @@ class _ShopAppState extends State<ShopApp> with WidgetsBindingObserver {
     if (s is Authenticated) {
       widget.cart.bindUser(s.user.id);
       widget.unread.start();
+      widget.realtime.start();
     } else if (s is Unauthenticated) {
       widget.cart.bindUser(null);
       widget.unread.reset();
+      // The next user must never receive the previous user's live events.
+      widget.realtime.stop();
     }
   }
 
@@ -76,8 +81,11 @@ class _ShopAppState extends State<ShopApp> with WidgetsBindingObserver {
     if (widget.auth.state is! Authenticated) return;
     if (state == AppLifecycleState.resumed) {
       widget.unread.start();
+      // Reconnecting makes open screens reload what changed while in the background.
+      widget.realtime.start();
     } else if (state == AppLifecycleState.paused) {
       widget.unread.stop();
+      widget.realtime.stop(); // no open socket while the app is not visible (battery)
     }
   }
 
@@ -97,6 +105,7 @@ class _ShopAppState extends State<ShopApp> with WidgetsBindingObserver {
         RepositoryProvider.value(value: widget.catalog),
         RepositoryProvider.value(value: widget.orders),
         RepositoryProvider.value(value: widget.notifications),
+        RepositoryProvider.value(value: widget.realtime),
       ],
       child: MultiBlocProvider(
         providers: [
