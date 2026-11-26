@@ -91,6 +91,15 @@ class _ProductsPageState extends State<ProductsPage> {
             },
             itemBuilder: (_) => [
               PopupMenuItem(enabled: false, child: Text(user?.email ?? '')),
+              // Requirement 5: which of the 3 backend replicas answered the last request.
+              PopupMenuItem(
+                enabled: false,
+                child: Row(children: [
+                  const Icon(Icons.dns_outlined, size: 18),
+                  const SizedBox(width: 8),
+                  Text('Server: ${context.read<ApiClient>().servedBy.last.value ?? '–'}'),
+                ]),
+              ),
               const PopupMenuItem(value: 'logout', child: Text('Sign out')),
             ],
           ),

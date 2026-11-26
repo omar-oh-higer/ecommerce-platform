@@ -5,6 +5,8 @@ import '../errors/app_failure.dart';
 import '../errors/failure_mapper.dart';
 import '../storage/token_storage.dart';
 import 'auth_interceptor.dart';
+import 'gateway_retry_interceptor.dart';
+import 'served_by.dart';
 
 /// Thin wrapper around Dio. Every call either returns data or throws an
 /// [AppFailure]; callers never see DioException.
@@ -27,17 +29,26 @@ class ApiClient {
       dio.httpClientAdapter = adapter;
       refreshDio.httpClientAdapter = adapter;
     }
-    dio.interceptors.add(AuthInterceptor(
-      dio: dio,
-      refreshDio: refreshDio,
-      storage: storage,
-      onSessionExpired: onSessionExpired,
-    ));
+    dio.interceptors.addAll([
+      AuthInterceptor(
+        dio: dio,
+        refreshDio: refreshDio,
+        storage: storage,
+        onSessionExpired: onSessionExpired,
+      ),
+      // Requirement 5: remember which replica answered, and retry a read once if the
+      // load balancer reports a gateway problem.
+      ServedByInterceptor(servedBy),
+      GatewayRetryInterceptor(dio),
+    ]);
   }
 
   final ApiConfig config;
   final TokenStorage storage;
   final Dio dio;
+
+  /// Which backend replica answered the last request (`X-Served-By`).
+  final ServedByTracker servedBy = ServedByTracker();
 
   /// Sends the request without the bearer token (login, register).
   static Options noAuth() => Options(extra: {AuthInterceptor.noAuthKey: true});

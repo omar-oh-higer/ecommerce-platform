@@ -7,6 +7,8 @@ import 'package:shop_core/shop_core.dart';
 
 import 'features/auth/login_page.dart';
 import 'features/categories/categories_page.dart';
+import 'features/servers/load_balancing_cubit.dart';
+import 'features/servers/load_balancing_page.dart';
 import 'features/notifications/notifications_page.dart';
 import 'features/orders/order_detail_page.dart';
 import 'features/orders/orders_cubit.dart';
@@ -20,6 +22,7 @@ class DashboardApp extends StatefulWidget {
   const DashboardApp({
     super.key,
     required this.auth,
+    required this.api,
     required this.config,
     required this.catalog,
     required this.orders,
@@ -29,6 +32,7 @@ class DashboardApp extends StatefulWidget {
   });
 
   final AuthCubit auth;
+  final ApiClient api;
   final ApiConfig config;
   final CatalogRepository catalog;
   final OrdersRepository orders;
@@ -136,6 +140,7 @@ class _DashboardAppState extends State<DashboardApp> with WidgetsBindingObserver
   @override
   Widget build(BuildContext context) => MultiRepositoryProvider(
         providers: [
+          RepositoryProvider.value(value: widget.api),
           RepositoryProvider.value(value: widget.config),
           RepositoryProvider.value(value: widget.catalog),
           RepositoryProvider.value(value: widget.orders),
@@ -191,6 +196,14 @@ GoRouter _buildRouter(AuthCubit auth) => GoRouter(
             ]),
             GoRoute(path: '/categories', builder: (_, _) => const CategoriesPage()),
             GoRoute(path: '/notifications', builder: (_, _) => const NotificationsPage()),
+            // Requirement 5: watch the requests being shared by the 3 backend replicas.
+            GoRoute(
+              path: '/servers',
+              builder: (context, _) => BlocProvider(
+                create: (_) => LoadBalancingCubit(context.read<ApiClient>()),
+                child: const LoadBalancingPage(),
+              ),
+            ),
           ],
         ),
       ],

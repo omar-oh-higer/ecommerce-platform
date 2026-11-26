@@ -25,6 +25,7 @@ void main() {
   final notifications = NotificationsRepository(api);
   runApp(DashboardApp(
     auth: auth,
+    api: api,
     config: config,
     catalog: CatalogRepository(api),
     orders: OrdersRepository(api),

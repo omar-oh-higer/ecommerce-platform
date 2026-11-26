@@ -13,6 +13,8 @@ export 'src/models/paged.dart';
 export 'src/models/product.dart';
 export 'src/models/user.dart';
 export 'src/network/api_client.dart';
+export 'src/network/gateway_retry_interceptor.dart';
+export 'src/network/served_by.dart';
 export 'src/notifications/notification_source.dart';
 export 'src/notifications/notifications_cubit.dart';
 export 'src/notifications/notifications_repository.dart';
