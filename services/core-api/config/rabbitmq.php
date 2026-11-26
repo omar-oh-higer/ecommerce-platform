@@ -25,7 +25,10 @@ return [
 
     // Seconds. The broker and the client ping each other this often, so a dead
     // connection (e.g. a crashed worker) is detected and its messages are handed back.
-    'heartbeat' => (int) env('RABBITMQ_HEARTBEAT', 30),
+    // The broker gives up after ~2 missed heartbeats. While a worker is sending an e-mail it cannot
+    // answer, so this must stay well above the SMTP timeout (config/mail.php: 20 s):
+    // 60 s → the broker waits ~120 s, a send gives up after 20 s.
+    'heartbeat' => (int) env('RABBITMQ_HEARTBEAT', 60),
 
     // One "topic" exchange receives every business event. The routing key is the event
     // type ("order.placed", "order.status_changed"); each queue picks the types it wants.

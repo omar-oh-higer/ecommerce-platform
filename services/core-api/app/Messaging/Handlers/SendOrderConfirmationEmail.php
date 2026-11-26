@@ -3,6 +3,7 @@
 namespace App\Messaging\Handlers;
 
 use App\Mail\OrderConfirmation;
+use App\Messaging\EmailBeingSent;
 use App\Messaging\InvalidMessage;
 use App\Messaging\OrderEvents;
 use Illuminate\Support\Facades\Cache;
@@ -27,7 +28,9 @@ class SendOrderConfirmationEmail
 {
     /**
      * @param  array<string, mixed>  $event  the decoded message body
-     * @return bool true = e-mail sent; false = skipped, this event is (being) e-mailed by another copy
+     * @return bool true = e-mail sent; false = skipped, this event was already e-mailed
+     *
+     * @throws EmailBeingSent another worker is sending it right now: look again later
      */
     public function __invoke(array $event): bool
     {
@@ -40,9 +43,14 @@ class SendOrderConfirmationEmail
         // 120 s: longer than any SMTP attempt; if a worker dies holding it, it frees itself.
         $lock = Cache::lock('order-email-lock:'.$eventId, 120);
         if (! $lock->get()) {
-            // Another worker is sending this very event right now. Its own copy of the message
-            // is retried if that fails, so this duplicate can safely be dropped.
-            return false;
+            // Another worker holds the lock. Drop this copy ONLY if the e-mail is already marked
+            // as sent; if it is still being sent, check again later (EmailBeingSent → retry queue).
+            // Measured: a slow mail server made RabbitMQ hand a message to a second worker while
+            // the first was still sending it — dropping it then could lose the e-mail.
+            if (Cache::has($sentKey)) {
+                return false;
+            }
+            throw new EmailBeingSent("Another worker is sending the e-mail of event {$eventId} right now.");
         }
 
         try {

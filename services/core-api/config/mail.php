@@ -45,7 +45,11 @@ return [
             'port' => env('MAIL_PORT', 2525),
             'username' => env('MAIL_USERNAME'),
             'password' => env('MAIL_PASSWORD'),
-            'timeout' => null,
+            // Seconds before a stuck SMTP connection/answer is given up (null = PHP's 60 s).
+            // Requirement 5 finding: a slow mail server kept a worker blocked for ~60 s, as long as
+            // RabbitMQ waits for a sign of life (heartbeat), so RabbitMQ dropped the worker and handed
+            // its message to another one. Now a slow send fails after 20 s and goes to the retry queue.
+            'timeout' => (int) env('MAIL_TIMEOUT', 20),
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
 

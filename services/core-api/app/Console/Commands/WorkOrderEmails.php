@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Messaging\ConsumerCommand;
+use App\Messaging\EmailBeingSent;
 use App\Messaging\Handlers\SendOrderConfirmationEmail;
 use App\Messaging\InvalidMessage;
 use App\Messaging\RabbitMQ;
@@ -51,7 +52,7 @@ class WorkOrderEmails extends ConsumerCommand
         try {
             $event = json_decode($message->getBody(), true, flags: JSON_THROW_ON_ERROR);
             $sent = ($this->sendEmail)(is_array($event) ? $event : []);
-            $order = '#'.($event['order']['id'] ?? '?');
+            $order = $this->orderOf($message);
 
             $message->ack();
             // With 3 workers, `docker compose logs email-worker` prefixes each line with the worker
@@ -60,6 +61,12 @@ class WorkOrderEmails extends ConsumerCommand
             $sent
                 ? $this->info("Sent e-mail for order {$order} (event {$id}, attempt {$attempt})")
                 : $this->line("Skipped duplicate for order {$order} (event {$id}): already sent by another worker");
+        } catch (EmailBeingSent $e) {
+            // Another worker is sending this very e-mail right now: look again after the retry delay.
+            // Not a failure: the attempt counter is NOT increased, so this can never end in the DLQ.
+            RabbitMQ::publish($channel, $this->copyOf($message, $attempt - 1, $e, RetryPolicy::Retry), '', config('rabbitmq.queues.email_retry'));
+            $message->ack();
+            $this->line("Order {$this->orderOf($message)} is being e-mailed by another worker right now: checking again shortly");
         } catch (Throwable $e) {
             // A body that is not even JSON can never succeed: treat it as a broken message.
             $error = $e instanceof JsonException ? new InvalidMessage('Body is not valid JSON.') : $e;
@@ -75,6 +82,14 @@ class WorkOrderEmails extends ConsumerCommand
             Log::warning("[emails:work] attempt {$attempt} failed → {$decision->value}", ['message_id' => $id, 'error' => $error->getMessage()]);
             $this->warn("Attempt {$attempt} for {$id} failed: {$error->getMessage()} → {$target}");
         }
+    }
+
+    /** "#42": the order number, for the log lines. */
+    private function orderOf(AMQPMessage $message): string
+    {
+        $event = json_decode($message->getBody(), true);
+
+        return '#'.(is_array($event) ? ($event['order']['id'] ?? '?') : '?');
     }
 
     /** Same body and id, plus the attempt number and the last error (visible in the RabbitMQ UI). */

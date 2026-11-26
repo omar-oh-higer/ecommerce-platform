@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\OrderConfirmation;
+use App\Messaging\EmailBeingSent;
 use App\Messaging\Handlers\SendOrderConfirmationEmail;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -65,17 +66,40 @@ class ScalabilityTest extends TestCase
         Mail::assertSentCount(1);
     }
 
-    public function test_while_another_worker_is_sending_the_same_event_this_copy_is_skipped(): void
+    public function test_while_another_worker_is_still_sending_the_same_event_this_copy_is_not_dropped(): void
     {
         Mail::fake();
 
-        // Another worker holds the lock for this event (it is sending it right now).
+        // Another worker holds the lock for this event (it is sending it right now, not done yet).
         $lock = Cache::lock('order-email-lock:'.$this->placedEvent()['event_id'], 120);
         $this->assertTrue($lock->get());
 
-        $this->assertFalse(app(SendOrderConfirmationEmail::class)($this->placedEvent()));
+        try {
+            app(SendOrderConfirmationEmail::class)($this->placedEvent());
+            $this->fail('A copy of an e-mail still being sent must be looked at again, not dropped.');
+        } catch (EmailBeingSent) {
+        }
         Mail::assertNothingSent();
 
+        // The other worker's send FAILED: it releases the lock without marking the e-mail as sent.
+        $lock->release();
+
+        // When this copy comes back from the retry queue, it sends the e-mail: nothing is lost.
+        $this->assertTrue(app(SendOrderConfirmationEmail::class)($this->placedEvent()));
+        Mail::assertSentCount(1);
+    }
+
+    public function test_a_copy_arriving_while_the_lock_is_held_but_the_email_is_already_sent_is_skipped(): void
+    {
+        Mail::fake();
+        $handler = app(SendOrderConfirmationEmail::class);
+        $this->assertTrue($handler($this->placedEvent()));
+
+        $lock = Cache::lock('order-email-lock:'.$this->placedEvent()['event_id'], 120);
+        $this->assertTrue($lock->get());
+
+        $this->assertFalse($handler($this->placedEvent()));
+        Mail::assertSentCount(1);
         $lock->release();
     }
 

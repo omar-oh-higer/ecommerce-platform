@@ -57,7 +57,7 @@ if [ "$N" -eq 0 ]; then
 fi
 
 # Wait until every order was e-mailed (a real mail service such as Gmail takes a few seconds
-# per e-mail; Mailpit is almost instant). Checked every second, at most 60 s.
+# per e-mail, sometimes much more; Mailpit is almost instant). Checked every second, at most 120 s.
 echo ">>> Waiting for the e-mail workers..."
 waited=0
 while :; do
@@ -65,8 +65,8 @@ while :; do
     done_count=$(echo "$LOG" | grep "Sent e-mail" | sed -E 's/.*for order (#[0-9]+).*/\1/' | sort -u | grep -c "#" || true)
     printf "\r    %s of %s e-mails sent (%s s)" "$done_count" "$N" "$waited"
     [ "$done_count" -ge "$N" ] && break
-    if [ "$waited" -ge 60 ]; then
-        echo; echo "    Not all sent after 60 s: check 'docker compose logs email-worker'"
+    if [ "$waited" -ge 120 ]; then
+        echo; echo "    Not all sent after 120 s: check 'docker compose logs email-worker'"
         break
     fi
     sleep 1
