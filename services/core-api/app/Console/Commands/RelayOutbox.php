@@ -27,7 +27,8 @@ class RelayOutbox extends Command
 
     public function handle(OutboxRelay $relay): int
     {
-        $this->trap([SIGTERM, SIGINT], fn () => $this->stopping = true);
+        // Stop cleanly on `docker stop` (SIGQUIT, see ConsumerCommand), SIGTERM or Ctrl+C.
+        $this->trap([SIGQUIT, SIGTERM, SIGINT], fn () => $this->stopping = true);
 
         $pollMicroseconds = config('rabbitmq.outbox.poll_ms') * 1000;
         $nextPrune = 0;

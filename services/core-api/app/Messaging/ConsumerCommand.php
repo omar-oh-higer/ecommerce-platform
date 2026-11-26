@@ -35,9 +35,14 @@ abstract class ConsumerCommand extends Command
 
     public function handle(): int
     {
-        // `docker stop` sends SIGTERM (Ctrl+C sends SIGINT). Finish the current message, then exit,
-        // instead of being cut in the middle.
-        $this->trap([SIGTERM, SIGINT], function () {
+        // Finish the current message, then exit, instead of being cut in the middle.
+        //   SIGQUIT: what `docker stop` really sends to our containers (inherited from the php-fpm
+        //            base image). Requirement 5 finding: before it was handled here, the signal was
+        //            IGNORED (a container's main process ignores signals it has no handler for), so
+        //            Docker waited 10 s and then KILLED the worker (exit 137) — possibly between
+        //            sending an e-mail and acknowledging it.
+        //   SIGTERM: other tools (Kubernetes...).   SIGINT: Ctrl+C in a terminal.
+        $this->trap([SIGQUIT, SIGTERM, SIGINT], function () {
             $this->info('Stopping after the current message...');
             $this->stopping = true;
         });

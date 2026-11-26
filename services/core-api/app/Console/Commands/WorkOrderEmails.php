@@ -50,10 +50,16 @@ class WorkOrderEmails extends ConsumerCommand
 
         try {
             $event = json_decode($message->getBody(), true, flags: JSON_THROW_ON_ERROR);
-            ($this->sendEmail)(is_array($event) ? $event : []);
+            $sent = ($this->sendEmail)(is_array($event) ? $event : []);
+            $order = '#'.($event['order']['id'] ?? '?');
 
             $message->ack();
-            $this->info("Sent e-mail for {$id} (attempt {$attempt})");
+            // With 3 workers, `docker compose logs email-worker` prefixes each line with the worker
+            // (email-worker-1/2/3): these lines show who handled which order, and that each order
+            // was e-mailed exactly once.
+            $sent
+                ? $this->info("Sent e-mail for order {$order} (event {$id}, attempt {$attempt})")
+                : $this->line("Skipped duplicate for order {$order} (event {$id}): already sent by another worker");
         } catch (Throwable $e) {
             // A body that is not even JSON can never succeed: treat it as a broken message.
             $error = $e instanceof JsonException ? new InvalidMessage('Body is not valid JSON.') : $e;
