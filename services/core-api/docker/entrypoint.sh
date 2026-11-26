@@ -1,15 +1,24 @@
 #!/bin/sh
-# Prepares the Laravel app every time the container starts, then runs the main command (php-fpm).
-# Every step is safe to repeat: it only does work that is still missing.
+# Entry point of every container built from this image. What it does depends on CONTAINER_ROLE:
+#
+#   init    prepare the app (dependencies, .env, secrets, migrations, seed), then run the command
+#           (docker-compose: the "app-init" container, which then exits).
+#   app     an app replica (core-api-1/2/3): just start php-fpm.
+#   worker  a background process (queues, relay, bridge, reverb): just run the command.
+#
+# Requirement 5: the set-up runs in ONE container only. When the 3 replicas each prepared the app
+# on start, they ran the migrations at the same moment and crashed ("Table already exists"),
+# installed packages into the same folder at once, and could each generate a different APP_KEY /
+# JWT_SECRET (tokens from one replica rejected by another). docker-compose starts the replicas and
+# workers only after app-init finished successfully.
+#
+# (No role, e.g. `docker run` by hand: prepare the app, like init.)
 set -e
 
 cd /var/www/html
 
-# The background processes (queue-worker, outbox-relay, email-worker, realtime-bridge, reverb)
-# reuse this image. The core-api container already prepared the app (docker-compose starts them
-# only once core-api is healthy), so just run the command.
-if [ "${CONTAINER_ROLE}" = "worker" ]; then
-    echo "[worker] Starting: $*"
+if [ "${CONTAINER_ROLE}" = "app" ] || [ "${CONTAINER_ROLE}" = "worker" ]; then
+    echo "[$(hostname)] Starting: $*"
     exec "$@"
 fi
 
@@ -55,6 +64,6 @@ php artisan db:seed --force
 # 6. Public link for uploaded files (product images).
 php artisan storage:link >/dev/null 2>&1 || true
 
-echo "[core-api] Ready: http://localhost:${APP_PORT:-8000}/api/v1"
+echo "[core-api] Prepared: http://localhost:${APP_PORT:-8000}/api/v1"
 
 exec "$@"

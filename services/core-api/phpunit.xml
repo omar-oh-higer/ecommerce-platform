@@ -40,7 +40,8 @@
         <server name="REVERB_PORT" value="1" force="true"/>
         <!-- Docker sets these to the local cache table / SMTP; tests keep everything in memory. -->
         <server name="MAIL_MAILER" value="array" force="true"/>
-        <env name="CACHE_STORE" value="array"/>
+        <env name="CACHE_STORE" value="array" force="true"/>
+        <server name="CACHE_STORE" value="array" force="true"/>
         <env name="JWT_SECRET" value="testing-secret-key-that-is-long-enough-for-hs256-0123456789"/>
         <env name="DB_CONNECTION" value="sqlite" force="true"/>
         <server name="DB_CONNECTION" value="sqlite" force="true"/>
@@ -54,8 +55,10 @@
         <server name="INVENTORY_FAKE_DOWN" value="false" force="true"/>
         <server name="DB_URL" value="" force="true"/>
         <env name="MAIL_MAILER" value="array"/>
-        <env name="QUEUE_CONNECTION" value="sync"/>
-        <env name="SESSION_DRIVER" value="array"/>
+        <env name="QUEUE_CONNECTION" value="sync" force="true"/>
+        <server name="QUEUE_CONNECTION" value="sync" force="true"/>
+        <env name="SESSION_DRIVER" value="array" force="true"/>
+        <server name="SESSION_DRIVER" value="array" force="true"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

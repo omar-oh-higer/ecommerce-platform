@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\ApiExceptionRenderer;
+use App\Http\Middleware\AddServedByHeader;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
@@ -27,6 +28,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(append: [
             SecurityHeaders::class,
         ]);
+
+        // Requirement 5: on EVERY response (also errors, 429s and the broadcasting auth route),
+        // which replica answered. Global so nothing that stops a request early can skip it.
+        $middleware->append(AddServedByHeader::class);
 
         // General rate limit for every API route (defined in AppServiceProvider).
         $middleware->throttleApi();
