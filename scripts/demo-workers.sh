@@ -35,11 +35,26 @@ while [ "$i" -le "$N" ]; do
     curl -s -D /tmp/demo-workers-headers -o /tmp/demo-workers-body -X POST "$API/orders" \
         -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -H 'Accept: application/json' \
         -d "{\"items\":[{\"product_id\":$PRODUCT,\"quantity\":1}]}"
-    ORDER=$(json "d['data']['id']" < /tmp/demo-workers-body)
+    STATUS=$(head -1 /tmp/demo-workers-headers | cut -d' ' -f2)
     BY=$(grep -i '^x-served-by' /tmp/demo-workers-headers | tr -d '\r' | cut -d' ' -f2)
+    if [ "$STATUS" != "201" ]; then
+        # Refused (e.g. 429: more than 10 orders in the last minute for this customer).
+        REASON=$(json "d.get('error', {}).get('message', '')" < /tmp/demo-workers-body 2>/dev/null || true)
+        echo "    order refused: HTTP $STATUS $REASON"
+        [ "$STATUS" = "429" ] && echo "    (limit: 10 orders per minute per customer — wait a minute, or use another customer)"
+        break
+    fi
+    ORDER=$(json "d['data']['id']" < /tmp/demo-workers-body)
     echo "    order #$ORDER placed (API answered by $BY)"
     i=$((i + 1))
 done
+
+# Only the orders that were really placed are waited for.
+N=$((i - 1))
+if [ "$N" -eq 0 ]; then
+    echo ">>> No order was placed."
+    exit 1
+fi
 
 # Wait until every order was e-mailed (a real mail service such as Gmail takes a few seconds
 # per e-mail; Mailpit is almost instant). Checked every second, at most 60 s.
