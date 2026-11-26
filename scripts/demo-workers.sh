@@ -8,8 +8,8 @@
 #
 # (At most 10 orders per minute per customer: the API's rate limit for placing orders.)
 #
-# It places the orders through the load balancer, waits for the workers, then reads the workers'
-# logs and prints: which worker sent the e-mail of which order, how many each worker did, and
+# It places the orders through the load balancer, waits until the workers sent every e-mail,
+# then reads the workers' logs and prints: which worker sent the e-mail of which order, how many each worker did, and
 # whether any order was e-mailed more than once.
 set -e
 cd "$(dirname "$0")/.."
@@ -41,10 +41,23 @@ while [ "$i" -le "$N" ]; do
     i=$((i + 1))
 done
 
-echo ">>> Waiting 8 s for the e-mail workers..."
-sleep 8
-
-LOG=$(docker compose logs --no-color --since "$SINCE" email-worker | grep -E "Sent e-mail|Skipped duplicate" || true)
+# Wait until every order was e-mailed (a real mail service such as Gmail takes a few seconds
+# per e-mail; Mailpit is almost instant). Checked every second, at most 60 s.
+echo ">>> Waiting for the e-mail workers..."
+waited=0
+while :; do
+    LOG=$(docker compose logs --no-color --since "$SINCE" email-worker | grep -E "Sent e-mail|Skipped duplicate" || true)
+    done_count=$(echo "$LOG" | grep "Sent e-mail" | sed -E 's/.*for order (#[0-9]+).*/\1/' | sort -u | grep -c "#" || true)
+    printf "\r    %s of %s e-mails sent (%s s)" "$done_count" "$N" "$waited"
+    [ "$done_count" -ge "$N" ] && break
+    if [ "$waited" -ge 60 ]; then
+        echo; echo "    Not all sent after 60 s: check 'docker compose logs email-worker'"
+        break
+    fi
+    sleep 1
+    waited=$((waited + 1))
+done
+echo
 
 echo
 echo "================ Who sent which e-mail ================"
