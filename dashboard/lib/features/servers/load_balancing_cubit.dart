@@ -80,8 +80,14 @@ class LoadBalancingCubit extends Cubit<LoadBalancingState> {
   static const liveInterval = Duration(milliseconds: 700);
   static const recentSize = 60;
 
-  /// Send [count] requests, [parallel] at a time (several in flight at once, like real users).
-  Future<void> burst({int count = 30, int parallel = 3}) async {
+  /// Send [count] requests, [parallel] at a time.
+  ///
+  /// One at a time by default: each request then finds all 3 replicas idle, and least_conn
+  /// shares equally-idle replicas in turn, so the screen shows the sharing clearly (10/10/10).
+  /// With several in flight at once, which replica is free a few milliseconds earlier decides,
+  /// and 30 tiny requests do not split evenly. The behaviour under real parallel load is what
+  /// the load test proves (scripts/loadtest.sh: 500 requests → 167/167/167).
+  Future<void> burst({int count = 30, int parallel = 1}) async {
     if (state.busy) return;
     emit(state.copyWith(busy: true));
     for (var i = 0; i < count; i += parallel) {

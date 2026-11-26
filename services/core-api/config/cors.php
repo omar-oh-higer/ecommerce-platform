@@ -28,7 +28,10 @@ return [
 
     'exposed_headers' => ['X-Served-By'],
 
-    'max_age' => 0,
+    // Before a request with a token, the browser first asks "may I?" (an OPTIONS "preflight").
+    // With 0 it asked before EVERY request: each dashboard call cost the server 2 requests, and
+    // the preflights took turns on the replicas too. Now the browser remembers the answer 1 hour.
+    'max_age' => 3600,
 
     // The API uses Bearer tokens, never cookies.
     'supports_credentials' => false,
