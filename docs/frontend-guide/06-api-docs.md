@@ -72,6 +72,6 @@
 `services/core-api/app/Http/Controllers/Api/V1/`. بعد إضافة أو تعديل أي endpoint:
 
 ```bash
-docker compose exec core-api php artisan scribe:generate
+docker compose exec core-api-1 php artisan scribe:generate
 ```
 ثم أضف الملفات المحدَّثة في `services/core-api/public/docs/` إلى نفس الـ PR.

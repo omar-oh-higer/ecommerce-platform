@@ -1,7 +1,7 @@
 # Flutter demo script (Requirements 1 and 2)
 
 Run the backend first (`docker compose up -d --build --force-recreate`, then once
-`docker compose exec core-api php artisan inventory:seed-sample` on a fresh database).
+`docker compose exec core-api-1 php artisan inventory:seed-sample` on a fresh database).
 Accounts: customer `customer@store.test` / `password`, admin `admin@store.test` / `Admin@12345`.
 
 Apps:
@@ -44,4 +44,4 @@ cd dashboard && flutter run -d chrome --dart-define=API_BASE_URL=http://localhos
 
 ## Reset test data
 Cancel test orders from the dashboard to return their stock, or set quantities again with
-`docker compose exec core-api php artisan inventory:seed-sample`.
+`docker compose exec core-api-1 php artisan inventory:seed-sample`.

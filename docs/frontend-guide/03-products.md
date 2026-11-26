@@ -244,7 +244,7 @@ docker compose up -d inventory-service
 
 لإرجاع كميات المنتجات التجريبية لقيمها الأولى (مثلاً قبل عرض):
 ```bash
-docker compose exec core-api php artisan inventory:seed-sample
+docker compose exec core-api-1 php artisan inventory:seed-sample
 ```
 
 ## سيناريوهات اختبار سريعة في Postman

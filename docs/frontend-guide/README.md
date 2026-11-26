@@ -17,6 +17,7 @@
 | [07-inventory-service.md](07-inventory-service.md) | خدمة المستودع (.NET gRPC): كيف تعمل، منع الـ Race Condition، وتجربتها |
 | [08-grpc-integration.md](08-grpc-integration.md) | ربط Laravel بالمستودع: ماذا يرى المستخدم عند التوقف أو البطء، وتجارب الفشل |
 | [09-async-and-realtime.md](09-async-and-realtime.md) | المتطلب الرابع: RabbitMQ، عامل البريد، DLQ، التحديثات اللحظية (WebSocket) والإثباتات |
+| [10-scalability.md](10-scalability.md) | المتطلب الخامس: 3 نسخ خلف nginx، استراتيجية التوزيع، 3 عمال، اختبار الحمل، المشاكل الخفية قبل وبعد الإصلاح |
 
 ---
 

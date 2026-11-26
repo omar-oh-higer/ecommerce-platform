@@ -74,7 +74,7 @@
 - عدد المحاولات محفوظ في ترويسة الرسالة `x-attempt`.
 - النسخة تُنشر **وتؤكدها RabbitMQ (publisher confirms)** قبل `ack` الأصل: لو مات العامل بينهما قد تتكرر الرسالة، لكنها لا تضيع أبداً.
 - لمنع وصول البريد مرتين عند التكرار: كل حدث له `event_id`، والعامل يتذكر الأحداث التي أرسلها (`SendOrderConfirmationEmail`).
-- بعد إصلاح سبب الفشل: `docker compose exec core-api php artisan emails:requeue-dead` يعيد رسائل الـ DLQ إلى الطابور.
+- بعد إصلاح سبب الفشل: `docker compose exec core-api-1 php artisan emails:requeue-dead` يعيد رسائل الـ DLQ إلى الطابور.
 
 ### لماذا Exchange من نوع topic؟
 الحدث نفسه يحتاجه أكثر من مستهلك: `order.placed` يذهب إلى طابور البريد **و** طابور التحديثات اللحظية. الـ exchange ينسخ الرسالة لكل طابور يطابق الـ routing key. إضافة مستهلك جديد مستقبلاً = طابور جديد فقط، بدون تعديل core-api.
@@ -178,7 +178,7 @@ MAIL_PORT=9 docker compose up -d email-worker       # منفذ خاطئ = خاد
 ثم أصلح وأعد:
 ```bash
 docker compose up -d email-worker
-docker compose exec core-api php artisan emails:requeue-dead
+docker compose exec core-api-1 php artisan emails:requeue-dead
 ```
 
 ### إثبات 2: الطلب الجديد يظهر فوراً في لوحة المسؤول
@@ -208,6 +208,6 @@ curl -s -X POST http://localhost:8000/api/v1/broadcasting/auth \
 ## 6. الاختبارات
 
 ```bash
-docker compose exec core-api php artisan test          # Backend
+docker compose exec core-api-1 php artisan test          # Backend
 cd packages/shop_core && flutter test                  # عميل WebSocket
 ```

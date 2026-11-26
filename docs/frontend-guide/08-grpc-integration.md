@@ -71,7 +71,7 @@ docker compose up -d inventory-service
 ### 3. عدة طلبات على آخر قطعة (Race Condition)
 ```bash
 # أرجع "Smart Watch" إلى قطعة واحدة
-docker compose exec core-api php artisan inventory:seed-sample
+docker compose exec core-api-1 php artisan inventory:seed-sample
 ```
 ثم أرسل عدة طلبات `POST /orders` في نفس اللحظة على `Smart Watch` (id 3) —
 في Postman: **Runner** ← اختر طلب إنشاء الطلب ← Iterations 10 ← بدون Delay.
@@ -79,7 +79,7 @@ docker compose exec core-api php artisan inventory:seed-sample
 
 ### 4. إرجاع الكميات التجريبية
 ```bash
-docker compose exec core-api php artisan inventory:seed-sample
+docker compose exec core-api-1 php artisan inventory:seed-sample
 ```
 يعيد كل المنتجات التجريبية لكمياتها الأولى (Smart Watch = 1، Cotton T-Shirt = 100، ...).
 
@@ -89,7 +89,7 @@ docker compose exec core-api php artisan inventory:seed-sample
 ```bash
 git pull
 docker compose up -d --build --force-recreate
-docker compose exec core-api php artisan inventory:seed-sample
+docker compose exec core-api-1 php artisan inventory:seed-sample
 ```
 
 > ⏳ **البناء هذه المرة يأخذ وقتاً أطول (10–20 دقيقة)**: صورة PHP تبني إضافة `grpc` من المصدر. يحدث مرة واحدة فقط.

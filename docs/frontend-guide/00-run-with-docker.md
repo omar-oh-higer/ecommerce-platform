@@ -8,7 +8,8 @@
 | الحاوية | الوظيفة | العنوان |
 |---|---|---|
 | `nginx` | يستقبل الطلبات | `http://localhost:8000` |
-| `core-api` | تطبيق Laravel (PHP 8.4) | داخلي |
+| `app-init` | يجهّز التطبيق مرة واحدة (المكتبات، المفاتيح، الجداول) ثم يتوقف بحالة `Exited (0)` | — |
+| `core-api-1` · `core-api-2` · `core-api-3` | تطبيق Laravel (PHP 8.4): 3 نسخ خلف nginx (المتطلب الخامس) | داخلي |
 | `queue-worker` | المهام في الخلفية (مثل إعادة محاولة إرجاع الكمية للمخزون) | داخلي |
 | `inventory-service` | خدمة المستودع (.NET 10 gRPC) | `localhost:5001` (gRPC) |
 | `inventory-db` | قاعدة بيانات المستودع (PostgreSQL) | `localhost:5433` (اختياري) |
@@ -59,14 +60,14 @@ docker compose up -d --build
 تابع التجهيز حتى تظهر رسالة `Ready`:
 
 ```bash
-docker compose logs -f core-api
+docker compose logs -f app-init
 ```
 
 ستظهر رسائل مثل:
 ```
 [core-api] Installing Composer dependencies (first run takes a few minutes)...
 [core-api] Waiting for the database at mysql:3306...
-[core-api] Ready: http://localhost:8000/api/v1
+[core-api] Prepared: http://localhost:8000/api/v1
 ```
 اضغط `Ctrl + C` للخروج من السجلات (الحاويات تبقى تعمل).
 
@@ -74,7 +75,7 @@ docker compose logs -f core-api
 ```bash
 docker compose ps
 ```
-يجب أن ترى `nginx` و `core-api` و `queue-worker` و `mysql` و `inventory-service` و `inventory-db` بحالة `Up` (و `healthy`).
+يجب أن ترى `nginx` و `core-api-1/2/3` و `queue-worker` و `mysql` و `inventory-service` و `inventory-db` بحالة `Up` (و `healthy`)، و `app-init` بحالة `Exited (0)` (انتهى من التجهيز، وهذا طبيعي).
 
 ---
 
@@ -139,18 +140,18 @@ curl -X POST http://localhost:8000/api/v1/auth/login \
 |---|---|
 | أشغّل المشروع | `docker compose up -d` |
 | أوقف المشروع (البيانات تبقى) | `docker compose down` |
-| أرى السجلات والأخطاء | `docker compose logs -f core-api` |
+| أرى السجلات والأخطاء | `docker compose logs -f core-api-1 core-api-2 core-api-3` |
 | **أحدّث بعد تعديلات زميلي** | `git pull` ثم `docker compose up -d --build --force-recreate` |
 | أرجع القاعدة للحالة الأولى (تُحذف كل البيانات) | `docker compose down -v` ثم `docker compose up -d` |
-| أشغّل اختبارات الـ Backend | `docker compose exec core-api php artisan test` |
-| أنفّذ أمر Laravel | `docker compose exec core-api php artisan <command>` |
+| أشغّل اختبارات الـ Backend | `docker compose exec core-api-1 php artisan test` |
+| أنفّذ أمر Laravel | `docker compose exec core-api-1 php artisan <command>` |
 
 ### بعد كل `git pull`
 ```bash
 git pull
 docker compose up -d --build --force-recreate
 ```
-حاوية `core-api` تطبّق الجداول الجديدة (migrations) والمكتبات الجديدة **عند بدء تشغيلها فقط**.
+حاوية `app-init` تطبّق الجداول الجديدة (migrations) والمكتبات الجديدة **عند بدء تشغيلها فقط**.
 `--build` يبني أي حاوية جديدة أو تغيّر كودها (مثل خدمة المستودع)، و `--force-recreate` يعيد تشغيل كل الحاويات حتى تطبّق التعديلات ويقرأ `queue-worker` الكود الجديد.
 بدونه قد ترى خطأ مثل `Table '...' doesn't exist`. قاعدة البيانات لا تتأثر (بياناتك تبقى).
 
@@ -174,15 +175,15 @@ DB_FORWARD_PORT=3308 docker compose up -d
 ```
 
 **`curl` يرجع `502 Bad Gateway` أو لا يرد**
-التجهيز لم ينتهِ بعد (خاصة أول مرة). انتظر رسالة `Ready` في:
+التجهيز لم ينتهِ بعد (خاصة أول مرة). انتظر رسالة `Prepared` في:
 ```bash
-docker compose logs -f core-api
+docker compose logs -f app-init
 ```
 
-**`core-api` يتوقف ويعيد التشغيل باستمرار**
-اعرض آخر الأخطاء وأرسلها لفريق الـ Backend:
+**`app-init` انتهى بخطأ (`Exited (1)`) أو `core-api-1/2/3` لا تبدأ**
+اعرض آخر الأخطاء:
 ```bash
-docker compose logs --tail=50 core-api
+docker compose logs --tail=50 app-init
 ```
 
 **أريد البدء من الصفر تماماً**
